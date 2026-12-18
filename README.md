@@ -23,22 +23,26 @@ The `sidebar-lab` layout has no tab bar: the sidebar lists every tab, and each p
 `my-sidebar` puts spaces, agents and tabs in one panel.
 
 - Every tab gets a row: agents with their status, and plain shells with a terminal icon.
-- Three orders, switched from the header icon: **custom** (yours, set by dragging), **priority** (by urgency then recent activity, grouped by space), and **one list** (the same ranking across all spaces).
+- Three orders, switched from the header icon: **your order** (set by dragging spaces), **priority by space** (needs you and finished first, then running, background, idle, most recent first), and **priority, one list** (the same ranking across all spaces, each row marked with its space).
 - Pills at the top count agents that need you, have finished, are running or are in the background. Click one to show only those; click again to show all.
 - **Background**: an agent whose turn ended but that still waits on background shells or tasks shows a violet hourglass instead of a spinner, with its tasks on hover. Claude Code reports this case as working, so the sidebar reads its status message and task records.
 - Agents and shells untouched for a day fold into an "N inactive" row.
 - Right-click a row for the tab menu: rename, new tab, **Move to** another space (the programs keep running), close.
 - Collapsed, it's a rail of space tiles with status badges.
 
-<img src="screenshots/my-sidebar.png" alt="Sidebar in priority mode" width="260">
+| Your order | Priority, by space | Priority, one list |
+|---|---|---|
+| <img src="screenshots/my-sidebar-custom.png" alt="Sidebar in your own order" width="250"> | <img src="screenshots/my-sidebar-priority.png" alt="Sidebar in priority order, grouped by space" width="250"> | <img src="screenshots/my-sidebar-flat.png" alt="Sidebar in priority order, one list across spaces" width="250"> |
 
 It also runs what the tab bar used to:
 
 - **Auto names.** Tabs follow the agent's session name. A name you type is kept.
-- **Claude auto-resume.** After a restart, Claude sessions come back with the command they were started with. Each start writes a log to `~/.config/herdr-app/.claude-resume.log`.
+- **Claude auto-resume.** After a reboot, the next time Herdr opens, each Claude session comes back in its terminal with the command it was started with and `--resume`. Each start writes a log to `~/.config/herdr-app/.claude-resume.log`.
 - **Reopen closed tab** (`cmd-shift-t`). The last 20 closed tabs and panes come back in place: Claude Code with the same conversation (`--resume`), anything else as a shell in its folder.
 
 ## Pane header
+
+![Pane header](screenshots/my-pane.png)
 
 `my-pane` shows the agent's icon and its session name, the Files, Changes and Notes panel toggles, and on hover split, zoom and close. Closing asks first when an agent or a program is running there.
 
