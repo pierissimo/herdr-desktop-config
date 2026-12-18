@@ -4,5 +4,17 @@
   "cloned_from": {
     "name": "spaces",
     "version": "0.1.13"
-  }
+  },
+  "palette": [
+    {
+      "title": "Reopen closed tab",
+      "command": "my-sidebar.reopen",
+      "words": "undo close restore pane"
+    },
+    {
+      "title": "Forget closed tabs",
+      "command": "my-sidebar.reopen-forget",
+      "words": "reopen clear list"
+    }
+  ]
 }

@@ -1,49 +1,54 @@
 # herdr-desktop-config
 
-A layout and a few mods for the [Herdr desktop app](https://github.com/herdrdev/herdr-app), built for running many coding agents at once.
+A layout and a few mods for the [Herdr desktop app](https://github.com/herdrdev/herdr-app), built for running many coding agents at once. macOS only.
 
-They're renamed copies of Herdr's own files, so Herdr updates never overwrite them. Tested on Herdr 0.1.13.
+They're renamed copies of Herdr's own files, so Herdr updates never overwrite them. Tested on Herdr 0.1.21.
 
 ## Install
 
-Paste this into a coding agent (Claude Code, Codex…) on the machine running Herdr:
+Paste this into a coding agent (Claude Code, Codex…) on the Mac running Herdr:
 
 ```text
 Read ~/.config/herdr-app/AGENTS.md, then install mods from
 https://github.com/pierissimo/herdr-desktop-config into my Herdr.
-Ask me which ones I want, merge keys.json without overwriting my bindings,
-and adapt anything platform-specific to this machine.
+Ask me which ones I want, and merge keys.json without overwriting my bindings.
 ```
 
 Prefer doing it by hand? Run `./install.sh` from a clone. It needs `jq`.
 
+The `sidebar-lab` layout has no tab bar: the sidebar lists every tab, and each pane's header carries the panel buttons.
+
 ## Sidebar
 
-`my-sidebar` puts spaces and agents in one panel.
+`my-sidebar` puts spaces, agents and tabs in one panel.
 
-- Agents are grouped under their space, and spaces collapse.
-- An attention bar counts agents that need you, have finished or are running. Click it to jump to the next one.
-- **Custom** mode keeps your order, which you set by dragging. **Priority** mode sorts by urgency, then by recent activity. Switch modes from the icon in the header.
-- Agents idle for more than a day fold into an "N inactive" row.
+- Every tab gets a row: agents with their status, and plain shells with a terminal icon.
+- Three orders, switched from the header icon: **custom** (yours, set by dragging), **priority** (by urgency then recent activity, grouped by space), and **one list** (the same ranking across all spaces).
+- Pills at the top count agents that need you, have finished, are running or are in the background. Click one to show only those; click again to show all.
+- **Background**: an agent whose turn ended but that still waits on background shells or tasks shows a violet hourglass instead of a spinner, with its tasks on hover. Claude Code reports this case as working, so the sidebar reads its status message and task records.
+- Agents and shells untouched for a day fold into an "N inactive" row.
+- Right-click a row for the tab menu: rename, new tab, **Move to** another space (the programs keep running), close.
+- Collapsed, it's a rail of space tiles with status badges.
 
 <img src="screenshots/my-sidebar.png" alt="Sidebar in priority mode" width="260">
 
-## Tabs
-
-![Tab bar](screenshots/my-tabs.png)
-
-`my-tabs` is the tab bar, with:
+It also runs what the tab bar used to:
 
 - **Auto names.** Tabs follow the agent's session name. A name you type is kept.
-- **Notes.** Per-tab markdown notes, from [tab-notes](https://github.com/ozcberkay/herdr-coban). Tabs with a note get a marker.
 - **Claude auto-resume.** After a restart, Claude sessions come back with the command they were started with. Each start writes a log to `~/.config/herdr-app/.claude-resume.log`.
+- **Reopen closed tab** (`cmd-shift-t`). The last 20 closed tabs and panes come back in place: Claude Code with the same conversation (`--resume`), anything else as a shell in its folder.
+
+## Pane header
+
+`my-pane` shows the agent's icon and its session name, the Files, Changes and Notes panel toggles, and on hover split, zoom and close. Closing asks first when an agent or a program is running there.
+
+## Notes
+
+`tab-notes` keeps per-tab markdown notes, from [herdr-coban](https://github.com/ozcberkay/herdr-coban). Tabs with a note get a marker in the sidebar.
 
 ## Right-click menu
 
-`my-menu` adds **Quote selection**, which pastes the selected text into the input as a `> ` quote.
-
-- **Linux:** select, then right-click. Needs `wl-clipboard`.
-- **macOS:** there's no primary selection, so select, press `cmd-c`, then right-click.
+`my-menu` adds **Quote selection**, which pastes the selected text into the input as a `> ` quote: select, press `cmd-c`, then right-click.
 
 ![Right-click menu with Quote selection](screenshots/my-menu-1.png)
 
@@ -51,14 +56,13 @@ Prefer doing it by hand? Run `./install.sh` from a clone. It needs `jq`.
 
 ## Keys
 
-| Linux | macOS | Action |
-|---|---|---|
-| `ctrl-shift-f` | `cmd-f` | Herdr's find bar |
-| `ctrl-alt-f` | `cmd-alt-f` | Claude's transcript search |
+| Key | Action |
+|---|---|
+| `cmd-w` | Close the tab, asking first when something is running in it |
+| `cmd-shift-t` | Reopen the last closed tab or pane |
+| `cmd-alt-f` | Claude's transcript search |
 
-`install.sh` merges `keys.json` on Linux and `keys.macos.json` on macOS.
-
-**macOS tip:** Claude Code's Option shortcuts (`option-p` opens the model picker) need Option to act as Alt. Herdr does that by default only on the US, US International, ABC and ABC-India layouts. On any other layout, set it in Settings → Keyboard, or in `settings.json`: `"option_as_alt": "left"`. The right Option key keeps typing accents.
+**Tip:** Claude Code's Option shortcuts (`option-p` opens the model picker) need Option to act as Alt. Herdr does that by default only on the US, US International, ABC and ABC-India layouts. On any other layout, set it in Settings → Keyboard, or in `settings.json`: `"option_as_alt": "left"`. The right Option key keeps typing accents.
 
 ## Updating
 

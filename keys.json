@@ -1,6 +1,9 @@
 {
+  "global": {
+    "cmd-w": "my-pane.close-tab",
+    "cmd-shift-t": "my-sidebar.reopen"
+  },
   "terminal": {
-    "ctrl-shift-f": "terminal.search",
-    "ctrl-alt-f": "my-tabs.claude-find"
+    "cmd-alt-f": "my-sidebar.claude-find"
   }
 }

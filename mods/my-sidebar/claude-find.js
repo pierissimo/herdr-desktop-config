@@ -1,4 +1,4 @@
-// my-tabs.claude-find (bound to ctrl-alt-f) in a Claude Code pane: Claude's own transcript
+// my-sidebar.claude-find (bound to cmd-alt-f) in a Claude Code pane: Claude's own transcript
 // search: Ctrl+O (unless its transcript is already open), then "/". Other panes
 // are left alone. Keys go through herdr-core (`hc keys`), which encodes them the
 // way the program asked for (a raw Ctrl+O byte isn't Claude's Ctrl+O).

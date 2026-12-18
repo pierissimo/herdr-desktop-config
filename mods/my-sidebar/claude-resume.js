@@ -32,8 +32,7 @@ function baseArgv(argv) {
 // fish, bash and zsh all read single quotes this way for these strings.
 const quote = s => (/^[\w@%+=:,./-]+$/.test(s) ? s : `'${s.replace(/'/g, "'\\''")}'`);
 
-// `ps -o etime` ([[dd-]hh:]mm:ss) in seconds. Linux and macOS both have etime;
-// macOS lacks etimes.
+// `ps -o etime` ([[dd-]hh:]mm:ss) in seconds: macOS has no `etimes`.
 const elapsed = s => {
   const m = (s ?? "").trim().match(/^(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+)$/);
   return m ? (+(m[1] ?? 0)) * 86400 + (+(m[2] ?? 0)) * 3600 + +m[3] * 60 + +m[4] : NaN;
