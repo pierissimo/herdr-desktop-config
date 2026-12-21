@@ -149,9 +149,9 @@ export default class Spaces extends View {
     // known activity; one started after counts its start as activity.
     this.tracking = Number(localStorage.getItem("activity.since")) || Date.now();
     localStorage.setItem("activity.since", String(this.tracking));
-    // Each record keeps two times: `at`, last touched (state change or look; the
-    // priority order and inactive folding), and `ch`, last state change only (the
-    // age shown on the row, so opening an agent doesn't make it look recent).
+    // Each record's `ch` is the agent's last state change: the age on its row, its
+    // place in the priority order and the inactive fold. Looking at an agent
+    // doesn't change it. (`at` is kept for older records; nothing reads it.)
     // Records from before `ch` existed start with their `at`.
     for (const rec of Object.values(this.activity)) if (rec.ch === undefined) rec.ch = rec.at ?? 0;
     this.frozen = null; // the priority order while the pointer is over the list
@@ -191,6 +191,8 @@ export default class Spaces extends View {
     if (!checking()) {
       this.refreshTurnEnds(cx);
       cx.timer.every(10000, (cx) => this.refreshTurnEnds(cx));
+      // A newly backgrounded agent: fetch its turn's end within 2 s, not 10.
+      cx.timer.every(2000, (cx) => { if ([...backgroundWork(this.turnEnd).keys()].some(a => !this.turnEnd[a])) this.refreshTurnEnds(cx); });
     }
     this.closed = new ClosedTabs();
     // A closed terminal can take a moment to end: look again between renders.
@@ -309,6 +311,9 @@ export default class Spaces extends View {
   refreshTurnEnds(cx) {
     if (this.turnBusy) return;
     const addrs = [...backgroundWork(this.turnEnd).keys()];
+    // Forget agents no longer in background: a later background spell has its own
+    // turn's end, and an old one would show (and sort by) the wrong time meanwhile.
+    for (const a of Object.keys(this.turnEnd)) if (!addrs.includes(a)) delete this.turnEnd[a];
     if (!addrs.length) return;
     this.turnBusy = true;
     cx.spawn(async (cx) => {
@@ -340,7 +345,7 @@ export default class Spaces extends View {
 
   // Everything a space lists: its agents, then tabs with no agent (shells, mod
   // tabs). Each: { id, n (tab index), status, inactive, name(), row(t) }.
-  // Priority: agents by rank, shells after them, most recently shown first.
+  // Priority: agents by rank, shells after them in tab order.
   entries(w) {
     const tabs = w.tabs ?? [], now = Date.now();
     const idx = new Map(tabs.map((tab, n) => [tab.id, n]));
@@ -365,7 +370,7 @@ export default class Spaces extends View {
     if (this.priority()) {
       const { agentRank } = this.ranking();
       list.sort((x, y) => (agentRank.get(x.id) ?? Infinity) - (agentRank.get(y.id) ?? Infinity));
-      shells.sort((x, y) => (this.shellSeen[y.id] ?? 0) - (this.shellSeen[x.id] ?? 0));
+      shells.sort((x, y) => x.n - y.n); // tab order: showing one doesn't move it
       return [...list, ...shells];
     }
     return [...list, ...shells].sort((x, y) => x.n - y.n);
@@ -558,12 +563,6 @@ export default class Spaces extends View {
     let dirty = false;
     for (const a of list) {
       const s = a.status === "done" ? "idle" : a.status;
-      // Looking at an agent is activity too (`at` only: it isn't a state change).
-      if (a.focused && this.activity[a.address]?.s === s && now - (this.activity[a.address].at ?? 0) > 60000) {
-        this.activity[a.address].at = now;
-        dirty = true;
-        continue;
-      }
       // Background rows first seen before their turn's end time was used.
       const rec = this.activity[a.address];
       // Background: the last change is the turn's end, as herdr-core keeps it (a
@@ -597,12 +596,12 @@ export default class Spaces extends View {
   }
 
   // Flat view: every space's rows in one ranked list (agents by rank, then shell
-  // tabs most recently shown first), each marked with its space. Inactive ones
+  // tabs in tab order), each marked with its space. Inactive ones
   // go under one "N inactive" row at the end.
   flatRows(t) {
     const all = this.ordered().flatMap(r => this.entries(r.w));
     const { agentRank } = this.ranking();
-    const key = e => e.agent ? [0, agentRank.get(e.id) ?? Infinity] : [1, -(this.shellSeen[e.id] ?? 0)];
+    const key = e => e.agent ? [0, agentRank.get(e.id) ?? Infinity] : [1, e.n];
     all.sort((x, y) => { const a = key(x), b = key(y); return a[0] - b[0] || a[1] - b[1]; });
     const active = all.filter(e => !e.inactive), rest = all.filter(e => e.inactive);
     const rows = active.map(e => e.row(t));
@@ -617,12 +616,9 @@ export default class Spaces extends View {
     return rows;
   }
 
-  // When an agent last did something: its last state change or look, else when
-  // its terminal started if that was after tracking began (a new agent is fresh;
-  // one that was already running is unknown, so it counts as untouched).
-  lastActive(a) {
-    const at = this.activity[a.address]?.at;
-    if (at) return at;
+  // When its terminal started, if after tracking began (a new agent is fresh; one
+  // that was already running is unknown: 0).
+  startedTracked(a) {
     this.created ??= new Map();
     if (!this.created.has(a.address)) {
       const created = terminals().find(x => x.address === a.address)?.created_ms ?? 0;
@@ -631,9 +627,11 @@ export default class Spaces extends View {
     return this.created.get(a.address);
   }
 
-  // When an agent last changed state (looks don't count), else as lastActive.
-  lastChanged(a) {
-    return this.activity[a.address]?.ch || this.lastActive(a);
+  // When an agent last changed state: the kept record, else Herdr's time for its
+  // tab, else its start if after tracking began. Looks never count. The row's
+  // age, the priority order and the inactive fold all use this one time.
+  lastChanged(a, tab = this.tabById?.get(a.tab) ?? tabOf(a)) {
+    return this.activity[a.address]?.ch || tab?.changed_at || this.startedTracked(a);
   }
 
   // An idle agent with no state change for INACTIVE_MS. Looking at one doesn't
@@ -649,11 +647,13 @@ export default class Spaces extends View {
     return mine.length > 0 && mine.every(e => e.inactive);
   }
 
-  // Needs you > running > background > idle; then the most recent activity.
+  // Needs you > running > background > idle; then the most recent change.
   // Running counts as now.
+  // The time is the one the row shows (background: its turn's end; others: the last
+  // state change), so looking at an agent never moves it; only its state does.
   score(a, now) {
     const urgency = a.status === "blocked" || a.status === "done" ? 3 : a.status === "working" ? 2 : a.status === "background" ? 1.5 : 1;
-    return [urgency, a.status === "working" ? now : this.lastActive(a)];
+    return [urgency, a.status === "working" ? now : a.status === "background" && a.bgSince ? a.bgSince : this.lastChanged(a)];
   }
 
   // The priority order: space id -> rank, agent address -> rank. Kept while the
@@ -662,10 +662,11 @@ export default class Spaces extends View {
     if (this.hovering && this.frozen) return this.frozen;
     const now = Date.now(), cmp = (x, y) => y[0] - x[0] || y[1] - x[1];
     const all = this.agentList();
-    const agentRank = new Map(all.slice().sort((x, y) => cmp(this.score(x, now), this.score(y, now))).map((a, n) => [a.address, n]));
+    const sc = new Map(all.map(a => [a.address, this.score(a, now)])); // once each, not per comparison
+    const agentRank = new Map(all.slice().sort((x, y) => cmp(sc.get(x.address), sc.get(y.address))).map((a, n) => [a.address, n]));
     const spaceScore = s => {
       const tabs = new Set((s.tabs ?? []).map(t => t.id));
-      return all.filter(a => tabs.has(a.tab)).map(a => this.score(a, now)).sort(cmp)[0] ?? [0, 0];
+      return all.filter(a => tabs.has(a.tab)).map(a => sc.get(a.address)).sort(cmp)[0] ?? [0, 0];
     };
     const sp = spaces();
     const spaceRank = new Map(sp.map((s, i) => ({ s, i, k: spaceScore(s) })).sort((x, y) => cmp(x.k, y.k) || x.i - y.i).map((r, n) => [r.s.id, n]));
@@ -939,9 +940,9 @@ export default class Spaces extends View {
   agentRow(a, tab, t) {
     const hot = a.status === "working" || a.status === "blocked" || a.status === "done" || a.status === "background";
     const color = statusColor(t, a.status);
-    // Idle/done/background: the kept last state change (survives restarts; looks
-    // don't move it), else Herdr's changed_at, which starts empty at every launch.
-    const since = a.status === "working" ? tab.working_since : a.status === "background" && a.bgSince ? a.bgSince : (this.activity[a.address]?.ch || tab.changed_at);
+    // Idle/done: the last state change (lastChanged); background: its turn's end.
+    // The same time orders the list, so what the row says is why it sits there.
+    const since = a.status === "working" ? tab.working_since : a.status === "background" && a.bgSince ? a.bgSince : this.lastChanged(a, tab);
     return h_flex()
       .id(`agent-${a.address}`)
       .relative()
@@ -1136,6 +1137,8 @@ export default class Spaces extends View {
     }
     if (changed) setShared("space.colors", kept);
     this.bgWork = backgroundWork(this.turnEnd);
+    // Tabs by id, read once per render (spaces() copies every space each call).
+    this.tabById = new Map(sp.flatMap(s => s.tabs ?? []).map(x => [x.id, x]));
     if (!checking()) this.closed.observe();
     this.track(this.agentList(), Date.now());
     this.markSeen(sp, Date.now());

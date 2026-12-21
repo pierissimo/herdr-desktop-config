@@ -14,7 +14,8 @@
 import { terminals, exec, readTextFile, home } from "herdr";
 
 const SHELLS = new Set(["fish", "bash", "zsh", "sh", "dash", "nu", "pwsh", "xonsh"]);
-const isClaude = fg => fg?.name === "claude";
+// Some Claude builds name their process after their version ("2.1.352"); argv[0] still says claude.
+const isClaude = fg => fg?.name === "claude" || /(^|\/)claude$/.test(fg?.argv?.[0] ?? "");
 const isShell = fg => !fg || SHELLS.has(fg.name);
 
 // Session flags are the session's, not the command's.
